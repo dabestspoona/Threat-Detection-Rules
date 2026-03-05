@@ -1,0 +1,30 @@
+// Stratus Red Team Technique: Assign Owner Role to Service Principal
+// MITRE ATT&CK: T1098.003 - Account Manipulation: Additional Cloud Roles
+// Platform: Azure
+// Severity: High
+// Description: Detects assignment of Owner role at subscription or resource group level
+
+let timeframe = 1h;
+AzureActivity
+| where TimeGenerated >= ago(timeframe)
+| where OperationNameValue == "Microsoft.Authorization/roleAssignments/write"
+| where ActivityStatusValue == "Success"
+| where Properties contains "Owner" or Properties contains "Contributor"
+| extend
+    Caller = tostring(parse_json(Caller)),
+    CallerIP = tostring(parse_json(CallerIpAddress)),
+    ResourceId = tostring(parse_json(ResourceId)),
+    RoleDefinition = tostring(parse_json(Properties).roleDefinitionId)
+| project
+    TimeGenerated,
+    OperationNameValue,
+    Caller,
+    CallerIP,
+    ResourceId,
+    RoleDefinition,
+    SubscriptionId,
+    ResourceGroup
+| extend
+    Severity = "High",
+    ThreatType = "PrivilegeEscalation",
+    Technique = "T1098.003"

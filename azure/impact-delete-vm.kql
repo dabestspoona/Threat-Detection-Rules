@@ -1,0 +1,29 @@
+// Stratus Red Team Technique: Delete Virtual Machine
+// MITRE ATT&CK: T1489 - Service Stop
+// Platform: Azure
+// Severity: High
+// Description: Detects deletion of virtual machines
+
+let timeframe = 1h;
+AzureActivity
+| where TimeGenerated >= ago(timeframe)
+| where OperationNameValue == "Microsoft.Compute/virtualMachines/delete"
+| where ActivityStatusValue == "Success"
+| extend
+    Caller = tostring(parse_json(Caller)),
+    CallerIP = tostring(parse_json(CallerIpAddress)),
+    ResourceId = tostring(parse_json(ResourceId)),
+    VMName = tostring(split(ResourceId, "/")[-1])
+| project
+    TimeGenerated,
+    OperationNameValue,
+    Caller,
+    CallerIP,
+    ResourceId,
+    VMName,
+    SubscriptionId,
+    ResourceGroup
+| extend
+    Severity = "High",
+    ThreatType = "Impact",
+    Technique = "T1489"

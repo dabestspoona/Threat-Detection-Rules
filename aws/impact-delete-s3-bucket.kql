@@ -1,0 +1,30 @@
+// Stratus Red Team Technique: Delete S3 Bucket
+// MITRE ATT&CK: T1485 - Data Destruction
+// Platform: AWS
+// Severity: High
+// Description: Detects deletion of S3 buckets which may result in data loss
+
+let timeframe = 1h;
+AWSCloudTrail
+| where TimeGenerated >= ago(timeframe)
+| where EventName == "DeleteBucket"
+| where ErrorCode == ""
+| extend
+    AccountId = tostring(parse_json(UserIdentityAccountId)),
+    Actor = tostring(parse_json(UserIdentityArn)),
+    SourceIP = tostring(parse_json(SourceIpAddress)),
+    UserAgent = tostring(parse_json(UserAgent)),
+    BucketName = tostring(parse_json(RequestParameters).bucketName)
+| project
+    TimeGenerated,
+    EventName,
+    Actor,
+    AccountId,
+    SourceIP,
+    UserAgent,
+    BucketName,
+    AWSRegion
+| extend
+    Severity = "High",
+    ThreatType = "Impact",
+    Technique = "T1485"

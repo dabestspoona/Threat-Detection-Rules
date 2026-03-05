@@ -1,0 +1,30 @@
+// Stratus Red Team Technique: Delete Kubernetes Audit Logs
+// MITRE ATT&CK: T1070.002 - Indicator Removal: Clear Cloud Logs
+// Platform: Kubernetes
+// Severity: Critical
+// Description: Detects deletion of audit log configurations
+
+let timeframe = 1h;
+KubeAuditLogs
+| where TimeGenerated >= ago(timeframe)
+| where Verb in ("delete", "update")
+| where ObjectRef_Resource == "configmaps"
+| where ObjectRef_Name contains "audit" or ObjectRef_Namespace == "kube-system"
+| where ResponseStatus_Code < 300
+| extend
+    UserName = tostring(User_Username),
+    SourceIP = tostring(SourceIPs[0]),
+    Namespace = tostring(ObjectRef_Namespace),
+    ConfigMapName = tostring(ObjectRef_Name)
+| project
+    TimeGenerated,
+    Verb,
+    UserName,
+    SourceIP,
+    Namespace,
+    ConfigMapName,
+    ResponseStatus_Code
+| extend
+    Severity = "Critical",
+    ThreatType = "DefenseEvasion",
+    Technique = "T1070.002"

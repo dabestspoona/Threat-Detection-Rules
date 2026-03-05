@@ -1,0 +1,29 @@
+// Stratus Red Team Technique: Modify Network Policy
+// MITRE ATT&CK: T1562.007 - Impair Defenses: Disable or Modify Cloud Firewall
+// Platform: Kubernetes
+// Severity: Medium
+// Description: Detects modification of network policies
+
+let timeframe = 1h;
+KubeAuditLogs
+| where TimeGenerated >= ago(timeframe)
+| where Verb in ("delete", "update", "patch")
+| where ObjectRef_Resource == "networkpolicies"
+| where ResponseStatus_Code < 300
+| extend
+    UserName = tostring(User_Username),
+    SourceIP = tostring(SourceIPs[0]),
+    Namespace = tostring(ObjectRef_Namespace),
+    PolicyName = tostring(ObjectRef_Name)
+| project
+    TimeGenerated,
+    Verb,
+    UserName,
+    SourceIP,
+    Namespace,
+    PolicyName,
+    ResponseStatus_Code
+| extend
+    Severity = "Medium",
+    ThreatType = "DefenseEvasion",
+    Technique = "T1562.007"

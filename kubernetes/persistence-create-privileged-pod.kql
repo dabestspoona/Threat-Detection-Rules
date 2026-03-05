@@ -1,0 +1,31 @@
+// Stratus Red Team Technique: Create Privileged Pod
+// MITRE ATT&CK: T1053.007 - Scheduled Task/Job: Container Orchestration Job
+// Platform: Kubernetes
+// Severity: High
+// Description: Detects creation of privileged pods for persistence
+
+let timeframe = 1h;
+KubeAuditLogs
+| where TimeGenerated >= ago(timeframe)
+| where Verb == "create"
+| where ObjectRef_Resource in ("pods", "deployments", "daemonsets", "statefulsets")
+| where RequestObject contains "privileged\":true" or RequestObject contains "hostNetwork\":true" or RequestObject contains "hostPID\":true"
+| extend
+    UserName = tostring(User_Username),
+    SourceIP = tostring(SourceIPs[0]),
+    Namespace = tostring(ObjectRef_Namespace),
+    ResourceName = tostring(ObjectRef_Name),
+    ResourceType = tostring(ObjectRef_Resource)
+| project
+    TimeGenerated,
+    Verb,
+    UserName,
+    SourceIP,
+    Namespace,
+    ResourceName,
+    ResourceType,
+    ResponseStatus_Code
+| extend
+    Severity = "High",
+    ThreatType = "Persistence",
+    Technique = "T1053.007"

@@ -1,0 +1,28 @@
+// Stratus Red Team Technique: Delete CloudSQL Instance
+// MITRE ATT&CK: T1485 - Data Destruction
+// Platform: GCP
+// Severity: Critical
+// Description: Detects deletion of CloudSQL instances
+
+let timeframe = 1h;
+GCPAuditLogs
+| where TimeGenerated >= ago(timeframe)
+| where ServiceName == "cloudsql.googleapis.com"
+| where MethodName == "cloudsql.instances.delete"
+| where Severity != "ERROR"
+| extend
+    PrincipalEmail = tostring(parse_json(AuthenticationInfo).principalEmail),
+    CallerIP = tostring(parse_json(RequestMetadata).callerIp),
+    InstanceName = tostring(parse_json(ResourceName))
+| project
+    TimeGenerated,
+    ServiceName,
+    MethodName,
+    PrincipalEmail,
+    CallerIP,
+    InstanceName,
+    ProjectId
+| extend
+    Severity = "Critical",
+    ThreatType = "Impact",
+    Technique = "T1485"

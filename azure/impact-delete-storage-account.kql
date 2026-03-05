@@ -1,0 +1,29 @@
+// Stratus Red Team Technique: Delete Storage Account
+// MITRE ATT&CK: T1485 - Data Destruction
+// Platform: Azure
+// Severity: High
+// Description: Detects deletion of storage accounts
+
+let timeframe = 1h;
+AzureActivity
+| where TimeGenerated >= ago(timeframe)
+| where OperationNameValue == "Microsoft.Storage/storageAccounts/delete"
+| where ActivityStatusValue == "Success"
+| extend
+    Caller = tostring(parse_json(Caller)),
+    CallerIP = tostring(parse_json(CallerIpAddress)),
+    ResourceId = tostring(parse_json(ResourceId)),
+    StorageAccountName = tostring(split(ResourceId, "/")[-1])
+| project
+    TimeGenerated,
+    OperationNameValue,
+    Caller,
+    CallerIP,
+    ResourceId,
+    StorageAccountName,
+    SubscriptionId,
+    ResourceGroup
+| extend
+    Severity = "High",
+    ThreatType = "Impact",
+    Technique = "T1485"

@@ -1,0 +1,32 @@
+// Stratus Red Team Technique: Modify Network Security Group Rules
+// MITRE ATT&CK: T1562.007 - Impair Defenses: Disable or Modify Cloud Firewall
+// Platform: Azure
+// Severity: Medium
+// Description: Detects modifications to NSG rules which may hide malicious traffic
+
+let timeframe = 1h;
+AzureActivity
+| where TimeGenerated >= ago(timeframe)
+| where OperationNameValue in (
+    "Microsoft.Network/networkSecurityGroups/securityRules/write",
+    "Microsoft.Network/networkSecurityGroups/securityRules/delete"
+)
+| where ActivityStatusValue == "Success"
+| extend
+    Caller = tostring(parse_json(Caller)),
+    CallerIP = tostring(parse_json(CallerIpAddress)),
+    ResourceId = tostring(parse_json(ResourceId)),
+    RuleName = tostring(split(ResourceId, "/")[-1])
+| project
+    TimeGenerated,
+    OperationNameValue,
+    Caller,
+    CallerIP,
+    ResourceId,
+    RuleName,
+    SubscriptionId,
+    ResourceGroup
+| extend
+    Severity = "Medium",
+    ThreatType = "DefenseEvasion",
+    Technique = "T1562.007"

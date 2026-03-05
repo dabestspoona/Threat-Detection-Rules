@@ -1,0 +1,29 @@
+// Stratus Red Team Technique: Disable Admission Controller
+// MITRE ATT&CK: T1562.001 - Impair Defenses: Disable or Modify Tools
+// Platform: Kubernetes
+// Severity: Critical
+// Description: Detects modification of admission controllers
+
+let timeframe = 1h;
+KubeAuditLogs
+| where TimeGenerated >= ago(timeframe)
+| where Verb in ("delete", "update")
+| where ObjectRef_Resource in ("mutatingwebhookconfigurations", "validatingwebhookconfigurations")
+| where ResponseStatus_Code < 300
+| extend
+    UserName = tostring(User_Username),
+    SourceIP = tostring(SourceIPs[0]),
+    WebhookName = tostring(ObjectRef_Name),
+    WebhookType = tostring(ObjectRef_Resource)
+| project
+    TimeGenerated,
+    Verb,
+    UserName,
+    SourceIP,
+    WebhookName,
+    WebhookType,
+    ResponseStatus_Code
+| extend
+    Severity = "Critical",
+    ThreatType = "DefenseEvasion",
+    Technique = "T1562.001"

@@ -1,0 +1,34 @@
+// Stratus Red Team Technique: Share RDS Snapshot with External Account
+// MITRE ATT&CK: T1537 - Transfer Data to Cloud Account
+// Platform: AWS
+// Severity: Critical
+// Description: Detects sharing of RDS snapshots with external accounts for data exfiltration
+
+let timeframe = 1h;
+AWSCloudTrail
+| where TimeGenerated >= ago(timeframe)
+| where EventName in ("ModifyDBSnapshotAttribute", "ModifyDBClusterSnapshotAttribute")
+| where ErrorCode == ""
+| extend
+    AccountId = tostring(parse_json(UserIdentityAccountId)),
+    Actor = tostring(parse_json(UserIdentityArn)),
+    SourceIP = tostring(parse_json(SourceIpAddress)),
+    UserAgent = tostring(parse_json(UserAgent)),
+    SnapshotId = tostring(coalesce(parse_json(RequestParameters).dBSnapshotIdentifier, parse_json(RequestParameters).dBClusterSnapshotIdentifier)),
+    AttributeName = tostring(parse_json(RequestParameters).attributeName),
+    ValuesToAdd = tostring(parse_json(RequestParameters).valuesToAdd)
+| where AttributeName == "restore"
+| project
+    TimeGenerated,
+    EventName,
+    Actor,
+    AccountId,
+    SourceIP,
+    UserAgent,
+    SnapshotId,
+    ValuesToAdd,
+    AWSRegion
+| extend
+    Severity = "Critical",
+    ThreatType = "Exfiltration",
+    Technique = "T1537"

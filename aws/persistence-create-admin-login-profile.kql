@@ -1,0 +1,32 @@
+// Stratus Red Team Technique: Create Login Profile on IAM User
+// MITRE ATT&CK: T1098 - Account Manipulation
+// Platform: AWS
+// Severity: High
+// Description: Detects creation of console login profiles which can enable console access for persistence
+
+let timeframe = 1h;
+AWSCloudTrail
+| where TimeGenerated >= ago(timeframe)
+| where EventName == "CreateLoginProfile"
+| where ErrorCode == ""
+| extend
+    AccountId = tostring(parse_json(UserIdentityAccountId)),
+    Actor = tostring(parse_json(UserIdentityArn)),
+    SourceIP = tostring(parse_json(SourceIpAddress)),
+    UserAgent = tostring(parse_json(UserAgent)),
+    TargetUser = tostring(parse_json(RequestParameters).userName),
+    PasswordResetRequired = tostring(parse_json(RequestParameters).passwordResetRequired)
+| project
+    TimeGenerated,
+    EventName,
+    Actor,
+    AccountId,
+    SourceIP,
+    UserAgent,
+    TargetUser,
+    PasswordResetRequired,
+    AWSRegion
+| extend
+    Severity = "High",
+    ThreatType = "Persistence",
+    Technique = "T1098"

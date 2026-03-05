@@ -1,0 +1,39 @@
+// Stratus Red Team Technique: Attach AdministratorAccess Policy to IAM Role
+// MITRE ATT&CK: T1098.003 - Account Manipulation: Additional Cloud Roles
+// Platform: AWS
+// Severity: Critical
+// Description: Detects attachment of administrator policies to IAM roles/users for privilege escalation
+
+let timeframe = 1h;
+let admin_policies = dynamic([
+    "arn:aws:iam::aws:policy/AdministratorAccess",
+    "arn:aws:iam::aws:policy/IAMFullAccess",
+    "AdministratorAccess",
+    "IAMFullAccess"
+]);
+AWSCloudTrail
+| where TimeGenerated >= ago(timeframe)
+| where EventName in ("AttachUserPolicy", "AttachRolePolicy", "AttachGroupPolicy", "PutUserPolicy", "PutRolePolicy", "PutGroupPolicy")
+| where ErrorCode == ""
+| extend
+    AccountId = tostring(parse_json(UserIdentityAccountId)),
+    Actor = tostring(parse_json(UserIdentityArn)),
+    SourceIP = tostring(parse_json(SourceIpAddress)),
+    UserAgent = tostring(parse_json(UserAgent)),
+    PolicyArn = tostring(coalesce(parse_json(RequestParameters).policyArn, parse_json(RequestParameters).policyDocument)),
+    TargetEntity = tostring(coalesce(parse_json(RequestParameters).userName, parse_json(RequestParameters).roleName, parse_json(RequestParameters).groupName))
+| where PolicyArn has_any (admin_policies) or PolicyArn contains "\"Effect\":\"Allow\"" and PolicyArn contains "\"Action\":\"*\"" and PolicyArn contains "\"Resource\":\"*\""
+| project
+    TimeGenerated,
+    EventName,
+    Actor,
+    AccountId,
+    SourceIP,
+    UserAgent,
+    TargetEntity,
+    PolicyArn,
+    AWSRegion
+| extend
+    Severity = "Critical",
+    ThreatType = "PrivilegeEscalation",
+    Technique = "T1098.003"

@@ -1,0 +1,27 @@
+// Stratus Red Team Technique: Delete Namespace
+// MITRE ATT&CK: T1485 - Data Destruction
+// Platform: Kubernetes
+// Severity: Critical
+// Description: Detects deletion of namespaces
+
+let timeframe = 1h;
+KubeAuditLogs
+| where TimeGenerated >= ago(timeframe)
+| where Verb == "delete"
+| where ObjectRef_Resource == "namespaces"
+| where ResponseStatus_Code < 300
+| extend
+    UserName = tostring(User_Username),
+    SourceIP = tostring(SourceIPs[0]),
+    NamespaceName = tostring(ObjectRef_Name)
+| project
+    TimeGenerated,
+    Verb,
+    UserName,
+    SourceIP,
+    NamespaceName,
+    ResponseStatus_Code
+| extend
+    Severity = "Critical",
+    ThreatType = "Impact",
+    Technique = "T1485"

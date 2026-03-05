@@ -1,0 +1,32 @@
+// Stratus Red Team Technique: Exfiltrate Data via S3 Bucket Replication
+// MITRE ATT&CK: T1537 - Transfer Data to Cloud Account
+// Platform: AWS
+// Severity: High
+// Description: Detects S3 bucket replication configuration which may be used for data exfiltration
+
+let timeframe = 1h;
+AWSCloudTrail
+| where TimeGenerated >= ago(timeframe)
+| where EventName == "PutBucketReplication"
+| where ErrorCode == ""
+| extend
+    AccountId = tostring(parse_json(UserIdentityAccountId)),
+    Actor = tostring(parse_json(UserIdentityArn)),
+    SourceIP = tostring(parse_json(SourceIpAddress)),
+    UserAgent = tostring(parse_json(UserAgent)),
+    BucketName = tostring(parse_json(RequestParameters).bucketName),
+    ReplicationConfig = tostring(parse_json(RequestParameters).ReplicationConfiguration)
+| project
+    TimeGenerated,
+    EventName,
+    Actor,
+    AccountId,
+    SourceIP,
+    UserAgent,
+    BucketName,
+    ReplicationConfig,
+    AWSRegion
+| extend
+    Severity = "High",
+    ThreatType = "Exfiltration",
+    Technique = "T1537"

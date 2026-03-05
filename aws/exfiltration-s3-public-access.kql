@@ -1,0 +1,35 @@
+// Stratus Red Team Technique: Make S3 Bucket Public
+// MITRE ATT&CK: T1530 - Data from Cloud Storage
+// Platform: AWS
+// Severity: High
+// Description: Detects changes to S3 bucket policies or ACLs that make buckets publicly accessible
+
+let timeframe = 1h;
+AWSCloudTrail
+| where TimeGenerated >= ago(timeframe)
+| where EventName in ("PutBucketPolicy", "PutBucketAcl", "PutObjectAcl", "DeletePublicAccessBlock")
+| where ErrorCode == ""
+| extend
+    AccountId = tostring(parse_json(UserIdentityAccountId)),
+    Actor = tostring(parse_json(UserIdentityArn)),
+    SourceIP = tostring(parse_json(SourceIpAddress)),
+    UserAgent = tostring(parse_json(UserAgent)),
+    BucketName = tostring(parse_json(RequestParameters).bucketName),
+    Policy = tostring(parse_json(RequestParameters).bucketPolicy),
+    ACL = tostring(parse_json(RequestParameters).accessControlList)
+| where Policy contains "Principal\":\"*\"" or ACL contains "AllUsers" or ACL contains "AuthenticatedUsers"
+| project
+    TimeGenerated,
+    EventName,
+    Actor,
+    AccountId,
+    SourceIP,
+    UserAgent,
+    BucketName,
+    Policy,
+    ACL,
+    AWSRegion
+| extend
+    Severity = "High",
+    ThreatType = "Exfiltration",
+    Technique = "T1530"

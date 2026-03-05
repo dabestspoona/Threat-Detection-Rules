@@ -1,0 +1,30 @@
+// Stratus Red Team Technique: Stop CloudTrail Logging
+// MITRE ATT&CK: T1562.008 - Impair Defenses: Disable Cloud Logs
+// Platform: AWS
+// Severity: Critical
+// Description: Detects attempts to stop CloudTrail logging to evade detection
+
+let timeframe = 1h;
+AWSCloudTrail
+| where TimeGenerated >= ago(timeframe)
+| where EventName in ("StopLogging", "DeleteTrail", "UpdateTrail")
+| where ErrorCode == ""
+| extend
+    AccountId = tostring(parse_json(UserIdentityAccountId)),
+    Actor = tostring(parse_json(UserIdentityArn)),
+    SourceIP = tostring(parse_json(SourceIpAddress)),
+    UserAgent = tostring(parse_json(UserAgent)),
+    TrailName = tostring(parse_json(RequestParameters).name)
+| project
+    TimeGenerated,
+    EventName,
+    Actor,
+    AccountId,
+    SourceIP,
+    UserAgent,
+    TrailName,
+    AWSRegion
+| extend
+    Severity = "Critical",
+    ThreatType = "DefenseEvasion",
+    Technique = "T1562.008"

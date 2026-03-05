@@ -1,0 +1,38 @@
+// Stratus Red Team Technique: Assign Privileged Azure AD Role
+// MITRE ATT&CK: T1098.003 - Account Manipulation: Additional Cloud Roles
+// Platform: Azure
+// Severity: Critical
+// Description: Detects assignment of privileged Azure AD roles
+
+let timeframe = 1h;
+let privileged_roles = dynamic([
+    "Global Administrator",
+    "Privileged Role Administrator",
+    "User Administrator",
+    "Cloud Application Administrator",
+    "Application Administrator",
+    "Security Administrator",
+    "Privileged Authentication Administrator"
+]);
+AuditLogs
+| where TimeGenerated >= ago(timeframe)
+| where OperationName in ("Add member to role", "Add eligible member to role")
+| where Result == "success"
+| extend
+    InitiatorUPN = tostring(parse_json(InitiatedBy).user.userPrincipalName),
+    InitiatorIP = tostring(parse_json(InitiatedBy).user.ipAddress),
+    TargetUPN = tostring(parse_json(TargetResources)[0].userPrincipalName),
+    RoleName = tostring(parse_json(TargetResources)[1].displayName)
+| where RoleName in (privileged_roles)
+| project
+    TimeGenerated,
+    OperationName,
+    InitiatorUPN,
+    InitiatorIP,
+    TargetUPN,
+    RoleName,
+    AADTenantId
+| extend
+    Severity = "Critical",
+    ThreatType = "PrivilegeEscalation",
+    Technique = "T1098.003"

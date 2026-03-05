@@ -1,0 +1,33 @@
+// Stratus Red Team Technique: Delete CloudTrail Logs from S3
+// MITRE ATT&CK: T1070.002 - Indicator Removal: Clear Cloud Logs
+// Platform: AWS
+// Severity: Critical
+// Description: Detects deletion of CloudTrail logs from S3 buckets
+
+let timeframe = 1h;
+AWSCloudTrail
+| where TimeGenerated >= ago(timeframe)
+| where EventName in ("DeleteObject", "DeleteObjects")
+| where ErrorCode == ""
+| where RequestParameters has "CloudTrail" or RequestParameters has "cloudtrail"
+| extend
+    AccountId = tostring(parse_json(UserIdentityAccountId)),
+    Actor = tostring(parse_json(UserIdentityArn)),
+    SourceIP = tostring(parse_json(SourceIpAddress)),
+    UserAgent = tostring(parse_json(UserAgent)),
+    BucketName = tostring(parse_json(RequestParameters).bucketName),
+    ObjectKey = tostring(parse_json(RequestParameters).key)
+| project
+    TimeGenerated,
+    EventName,
+    Actor,
+    AccountId,
+    SourceIP,
+    UserAgent,
+    BucketName,
+    ObjectKey,
+    AWSRegion
+| extend
+    Severity = "Critical",
+    ThreatType = "DefenseEvasion",
+    Technique = "T1070.002"

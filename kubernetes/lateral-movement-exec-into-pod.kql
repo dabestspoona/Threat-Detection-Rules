@@ -1,0 +1,30 @@
+// Stratus Red Team Technique: Execute Command in Pod
+// MITRE ATT&CK: T1609 - Container Administration Command
+// Platform: Kubernetes
+// Severity: Medium
+// Description: Detects execution of commands in running pods
+
+let timeframe = 1h;
+KubeAuditLogs
+| where TimeGenerated >= ago(timeframe)
+| where Verb == "create"
+| where ObjectRef_Resource == "pods"
+| where ObjectRef_Subresource == "exec"
+| where ResponseStatus_Code < 300
+| extend
+    UserName = tostring(User_Username),
+    SourceIP = tostring(SourceIPs[0]),
+    Namespace = tostring(ObjectRef_Namespace),
+    PodName = tostring(ObjectRef_Name)
+| project
+    TimeGenerated,
+    Verb,
+    UserName,
+    SourceIP,
+    Namespace,
+    PodName,
+    ResponseStatus_Code
+| extend
+    Severity = "Medium",
+    ThreatType = "LateralMovement",
+    Technique = "T1609"

@@ -1,0 +1,32 @@
+// Stratus Red Team Technique: Export Disk via SAS Token
+// MITRE ATT&CK: T1537 - Transfer Data to Cloud Account
+// Platform: Azure
+// Severity: High
+// Description: Detects generation of SAS tokens for disk export
+
+let timeframe = 1h;
+AzureActivity
+| where TimeGenerated >= ago(timeframe)
+| where OperationNameValue in (
+    "Microsoft.Compute/disks/beginGetAccess/action",
+    "Microsoft.Compute/snapshots/beginGetAccess/action"
+)
+| where ActivityStatusValue == "Success"
+| extend
+    Caller = tostring(parse_json(Caller)),
+    CallerIP = tostring(parse_json(CallerIpAddress)),
+    ResourceId = tostring(parse_json(ResourceId)),
+    ResourceName = tostring(split(ResourceId, "/")[-1])
+| project
+    TimeGenerated,
+    OperationNameValue,
+    Caller,
+    CallerIP,
+    ResourceId,
+    ResourceName,
+    SubscriptionId,
+    ResourceGroup
+| extend
+    Severity = "High",
+    ThreatType = "Exfiltration",
+    Technique = "T1537"

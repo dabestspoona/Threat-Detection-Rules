@@ -1,0 +1,28 @@
+// Stratus Red Team Technique: Delete Storage Bucket
+// MITRE ATT&CK: T1485 - Data Destruction
+// Platform: GCP
+// Severity: High
+// Description: Detects deletion of storage buckets
+
+let timeframe = 1h;
+GCPAuditLogs
+| where TimeGenerated >= ago(timeframe)
+| where ServiceName == "storage.googleapis.com"
+| where MethodName == "storage.buckets.delete"
+| where Severity != "ERROR"
+| extend
+    PrincipalEmail = tostring(parse_json(AuthenticationInfo).principalEmail),
+    CallerIP = tostring(parse_json(RequestMetadata).callerIp),
+    BucketName = tostring(parse_json(ResourceName))
+| project
+    TimeGenerated,
+    ServiceName,
+    MethodName,
+    PrincipalEmail,
+    CallerIP,
+    BucketName,
+    ProjectId
+| extend
+    Severity = "High",
+    ThreatType = "Impact",
+    Technique = "T1485"

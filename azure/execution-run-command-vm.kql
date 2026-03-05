@@ -1,0 +1,29 @@
+// Stratus Red Team Technique: Execute Commands on VM via Run Command
+// MITRE ATT&CK: T1651 - Cloud Administration Command
+// Platform: Azure
+// Severity: Medium
+// Description: Detects command execution on VMs via Run Command feature
+
+let timeframe = 1h;
+AzureActivity
+| where TimeGenerated >= ago(timeframe)
+| where OperationNameValue == "Microsoft.Compute/virtualMachines/runCommand/action"
+| where ActivityStatusValue == "Success"
+| extend
+    Caller = tostring(parse_json(Caller)),
+    CallerIP = tostring(parse_json(CallerIpAddress)),
+    ResourceId = tostring(parse_json(ResourceId)),
+    VMName = tostring(split(ResourceId, "/")[-1])
+| project
+    TimeGenerated,
+    OperationNameValue,
+    Caller,
+    CallerIP,
+    ResourceId,
+    VMName,
+    SubscriptionId,
+    ResourceGroup
+| extend
+    Severity = "Medium",
+    ThreatType = "Execution",
+    Technique = "T1651"

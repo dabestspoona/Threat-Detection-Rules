@@ -1,0 +1,32 @@
+// Stratus Red Team Technique: Create Privileged ClusterRole
+// MITRE ATT&CK: T1098.003 - Account Manipulation: Additional Cloud Roles
+// Platform: Kubernetes
+// Severity: High
+// Description: Detects creation of ClusterRoles with dangerous permissions
+
+let timeframe = 1h;
+KubeAuditLogs
+| where TimeGenerated >= ago(timeframe)
+| where Verb == "create"
+| where ObjectRef_Resource in ("clusterroles", "roles")
+| where RequestObject contains "\"*\"" or RequestObject contains "create" and RequestObject contains "pods/exec"
+| where ResponseStatus_Code < 300
+| extend
+    UserName = tostring(User_Username),
+    SourceIP = tostring(SourceIPs[0]),
+    Namespace = tostring(ObjectRef_Namespace),
+    RoleName = tostring(ObjectRef_Name),
+    RoleType = tostring(ObjectRef_Resource)
+| project
+    TimeGenerated,
+    Verb,
+    UserName,
+    SourceIP,
+    Namespace,
+    RoleName,
+    RoleType,
+    ResponseStatus_Code
+| extend
+    Severity = "High",
+    ThreatType = "PrivilegeEscalation",
+    Technique = "T1098.003"

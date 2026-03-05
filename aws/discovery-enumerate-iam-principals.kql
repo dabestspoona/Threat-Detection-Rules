@@ -1,0 +1,29 @@
+// Stratus Red Team Technique: Enumerate IAM Principals
+// MITRE ATT&CK: T1087.004 - Account Discovery: Cloud Account
+// Platform: AWS
+// Severity: Low
+// Description: Detects enumeration of IAM users, roles, and groups
+
+let timeframe = 1h;
+let enum_events = dynamic(["ListUsers", "ListRoles", "ListGroups", "GetUser", "GetRole", "GetGroup", "ListAttachedUserPolicies", "ListAttachedRolePolicies", "ListAttachedGroupPolicies"]);
+AWSCloudTrail
+| where TimeGenerated >= ago(timeframe)
+| where EventName in (enum_events)
+| where ErrorCode == ""
+| extend
+    AccountId = tostring(parse_json(UserIdentityAccountId)),
+    Actor = tostring(parse_json(UserIdentityArn)),
+    SourceIP = tostring(parse_json(SourceIpAddress)),
+    UserAgent = tostring(parse_json(UserAgent))
+| summarize
+    RequestCount = count(),
+    UniqueEvents = dcount(EventName),
+    Events = make_set(EventName),
+    FirstSeen = min(TimeGenerated),
+    LastSeen = max(TimeGenerated)
+    by Actor, AccountId, SourceIP, UserAgent
+| where RequestCount >= 5 or UniqueEvents >= 3
+| extend
+    Severity = "Low",
+    ThreatType = "Discovery",
+    Technique = "T1087.004"

@@ -1,0 +1,31 @@
+// Stratus Red Team Technique: Enumerate Azure Resources
+// MITRE ATT&CK: T1580 - Cloud Infrastructure Discovery
+// Platform: Azure
+// Severity: Low
+// Description: Detects enumeration of Azure resources
+
+let timeframe = 1h;
+let read_operations = dynamic([
+    "Microsoft.Compute/virtualMachines/read",
+    "Microsoft.Storage/storageAccounts/read",
+    "Microsoft.Sql/servers/read",
+    "Microsoft.KeyVault/vaults/read"
+]);
+AzureActivity
+| where TimeGenerated >= ago(timeframe)
+| where OperationNameValue in (read_operations)
+| extend
+    Caller = tostring(parse_json(Caller)),
+    CallerIP = tostring(parse_json(CallerIpAddress))
+| summarize
+    RequestCount = count(),
+    UniqueOperations = dcount(OperationNameValue),
+    Operations = make_set(OperationNameValue),
+    FirstSeen = min(TimeGenerated),
+    LastSeen = max(TimeGenerated)
+    by Caller, CallerIP
+| where RequestCount >= 10 or UniqueOperations >= 3
+| extend
+    Severity = "Low",
+    ThreatType = "Discovery",
+    Technique = "T1580"

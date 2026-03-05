@@ -1,0 +1,25 @@
+// Stratus Red Team Technique: Enumerate GCP Projects
+// MITRE ATT&CK: T1580 - Cloud Infrastructure Discovery
+// Platform: GCP
+// Severity: Low
+// Description: Detects enumeration of GCP projects
+
+let timeframe = 1h;
+GCPAuditLogs
+| where TimeGenerated >= ago(timeframe)
+| where ServiceName == "cloudresourcemanager.googleapis.com"
+| where MethodName in ("ListProjects", "SearchProjects")
+| where Severity != "ERROR"
+| extend
+    PrincipalEmail = tostring(parse_json(AuthenticationInfo).principalEmail),
+    CallerIP = tostring(parse_json(RequestMetadata).callerIp)
+| summarize
+    RequestCount = count(),
+    FirstSeen = min(TimeGenerated),
+    LastSeen = max(TimeGenerated)
+    by PrincipalEmail, CallerIP
+| where RequestCount >= 5
+| extend
+    Severity = "Low",
+    ThreatType = "Discovery",
+    Technique = "T1580"

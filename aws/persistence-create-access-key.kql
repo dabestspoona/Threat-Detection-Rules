@@ -1,0 +1,32 @@
+// Stratus Red Team Technique: Create Access Key on IAM User
+// MITRE ATT&CK: T1098.001 - Account Manipulation: Additional Cloud Credentials
+// Platform: AWS
+// Severity: Medium
+// Description: Detects creation of access keys which can be used for persistence
+
+let timeframe = 1h;
+AWSCloudTrail
+| where TimeGenerated >= ago(timeframe)
+| where EventName == "CreateAccessKey"
+| where ErrorCode == ""
+| extend
+    AccountId = tostring(parse_json(UserIdentityAccountId)),
+    Actor = tostring(parse_json(UserIdentityArn)),
+    SourceIP = tostring(parse_json(SourceIpAddress)),
+    UserAgent = tostring(parse_json(UserAgent)),
+    TargetUser = tostring(parse_json(RequestParameters).userName),
+    AccessKeyId = tostring(parse_json(ResponseElements).accessKey.accessKeyId)
+| project
+    TimeGenerated,
+    EventName,
+    Actor,
+    AccountId,
+    SourceIP,
+    UserAgent,
+    TargetUser,
+    AccessKeyId,
+    AWSRegion
+| extend
+    Severity = "Medium",
+    ThreatType = "Persistence",
+    Technique = "T1098.001"

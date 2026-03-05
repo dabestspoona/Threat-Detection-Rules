@@ -1,0 +1,34 @@
+// Stratus Red Team Technique: Share EBS Snapshot with External Account
+// MITRE ATT&CK: T1537 - Transfer Data to Cloud Account
+// Platform: AWS
+// Severity: Critical
+// Description: Detects sharing of EBS snapshots with external accounts for data exfiltration
+
+let timeframe = 1h;
+AWSCloudTrail
+| where TimeGenerated >= ago(timeframe)
+| where EventName == "ModifySnapshotAttribute"
+| where ErrorCode == ""
+| extend
+    AccountId = tostring(parse_json(UserIdentityAccountId)),
+    Actor = tostring(parse_json(UserIdentityArn)),
+    SourceIP = tostring(parse_json(SourceIpAddress)),
+    UserAgent = tostring(parse_json(UserAgent)),
+    SnapshotId = tostring(parse_json(RequestParameters).snapshotId),
+    CreateVolumePermission = tostring(parse_json(RequestParameters).createVolumePermission),
+    AttributeType = tostring(parse_json(RequestParameters).attributeType)
+| where CreateVolumePermission contains "add" or AttributeType == "createVolumePermission"
+| project
+    TimeGenerated,
+    EventName,
+    Actor,
+    AccountId,
+    SourceIP,
+    UserAgent,
+    SnapshotId,
+    CreateVolumePermission,
+    AWSRegion
+| extend
+    Severity = "Critical",
+    ThreatType = "Exfiltration",
+    Technique = "T1537"

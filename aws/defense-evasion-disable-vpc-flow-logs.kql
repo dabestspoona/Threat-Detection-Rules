@@ -1,0 +1,30 @@
+// Stratus Red Team Technique: Disable VPC Flow Logs
+// MITRE ATT&CK: T1562.008 - Impair Defenses: Disable Cloud Logs
+// Platform: AWS
+// Severity: High
+// Description: Detects attempts to disable VPC Flow Logs
+
+let timeframe = 1h;
+AWSCloudTrail
+| where TimeGenerated >= ago(timeframe)
+| where EventName == "DeleteFlowLogs"
+| where ErrorCode == ""
+| extend
+    AccountId = tostring(parse_json(UserIdentityAccountId)),
+    Actor = tostring(parse_json(UserIdentityArn)),
+    SourceIP = tostring(parse_json(SourceIpAddress)),
+    UserAgent = tostring(parse_json(UserAgent)),
+    FlowLogIds = tostring(parse_json(RequestParameters).flowLogId)
+| project
+    TimeGenerated,
+    EventName,
+    Actor,
+    AccountId,
+    SourceIP,
+    UserAgent,
+    FlowLogIds,
+    AWSRegion
+| extend
+    Severity = "High",
+    ThreatType = "DefenseEvasion",
+    Technique = "T1562.008"

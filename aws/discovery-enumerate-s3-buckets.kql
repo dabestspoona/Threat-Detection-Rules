@@ -1,0 +1,27 @@
+// Stratus Red Team Technique: Enumerate S3 Buckets
+// MITRE ATT&CK: T1619 - Cloud Storage Object Discovery
+// Platform: AWS
+// Severity: Low
+// Description: Detects enumeration of S3 buckets which may indicate reconnaissance activity
+
+let timeframe = 1h;
+let threshold = 10;
+AWSCloudTrail
+| where TimeGenerated >= ago(timeframe)
+| where EventName == "ListBuckets"
+| where ErrorCode == ""
+| extend
+    AccountId = tostring(parse_json(UserIdentityAccountId)),
+    Actor = tostring(parse_json(UserIdentityArn)),
+    SourceIP = tostring(parse_json(SourceIpAddress)),
+    UserAgent = tostring(parse_json(UserAgent))
+| summarize
+    RequestCount = count(),
+    FirstSeen = min(TimeGenerated),
+    LastSeen = max(TimeGenerated)
+    by Actor, AccountId, SourceIP, UserAgent, AWSRegion
+| where RequestCount >= threshold
+| extend
+    Severity = "Low",
+    ThreatType = "Discovery",
+    Technique = "T1619"

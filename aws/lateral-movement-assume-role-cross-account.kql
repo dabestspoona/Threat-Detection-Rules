@@ -1,0 +1,35 @@
+// Stratus Red Team Technique: Assume Role in Different AWS Account
+// MITRE ATT&CK: T1550.001 - Use Alternate Authentication Material: Application Access Token
+// Platform: AWS
+// Severity: Medium
+// Description: Detects cross-account role assumption which may indicate lateral movement
+
+let timeframe = 1h;
+AWSCloudTrail
+| where TimeGenerated >= ago(timeframe)
+| where EventName == "AssumeRole"
+| where ErrorCode == ""
+| extend
+    SourceAccountId = tostring(parse_json(UserIdentityAccountId)),
+    Actor = tostring(parse_json(UserIdentityArn)),
+    SourceIP = tostring(parse_json(SourceIpAddress)),
+    UserAgent = tostring(parse_json(UserAgent)),
+    RoleArn = tostring(parse_json(RequestParameters).roleArn),
+    RoleSessionName = tostring(parse_json(RequestParameters).roleSessionName),
+    TargetAccountId = tostring(split(parse_json(RequestParameters).roleArn, ":")[4])
+| where SourceAccountId != TargetAccountId
+| project
+    TimeGenerated,
+    EventName,
+    Actor,
+    SourceAccountId,
+    TargetAccountId,
+    SourceIP,
+    UserAgent,
+    RoleArn,
+    RoleSessionName,
+    AWSRegion
+| extend
+    Severity = "Medium",
+    ThreatType = "LateralMovement",
+    Technique = "T1550.001"

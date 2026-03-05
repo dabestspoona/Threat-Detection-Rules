@@ -1,0 +1,30 @@
+// Stratus Red Team Technique: Port Forward to Pod
+// MITRE ATT&CK: T1572 - Protocol Tunneling
+// Platform: Kubernetes
+// Severity: Medium
+// Description: Detects port forwarding to pods for lateral movement
+
+let timeframe = 1h;
+KubeAuditLogs
+| where TimeGenerated >= ago(timeframe)
+| where Verb == "create"
+| where ObjectRef_Resource == "pods"
+| where ObjectRef_Subresource == "portforward"
+| where ResponseStatus_Code < 300
+| extend
+    UserName = tostring(User_Username),
+    SourceIP = tostring(SourceIPs[0]),
+    Namespace = tostring(ObjectRef_Namespace),
+    PodName = tostring(ObjectRef_Name)
+| project
+    TimeGenerated,
+    Verb,
+    UserName,
+    SourceIP,
+    Namespace,
+    PodName,
+    ResponseStatus_Code
+| extend
+    Severity = "Medium",
+    ThreatType = "LateralMovement",
+    Technique = "T1572"

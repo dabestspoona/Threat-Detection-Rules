@@ -1,0 +1,30 @@
+// Stratus Red Team Technique: Enable Public Access on Storage Account
+// MITRE ATT&CK: T1530 - Data from Cloud Storage
+// Platform: Azure
+// Severity: High
+// Description: Detects enabling of public access on storage accounts
+
+let timeframe = 1h;
+AzureActivity
+| where TimeGenerated >= ago(timeframe)
+| where OperationNameValue == "Microsoft.Storage/storageAccounts/write"
+| where ActivityStatusValue == "Success"
+| where Properties contains "allowBlobPublicAccess" and Properties contains "true"
+| extend
+    Caller = tostring(parse_json(Caller)),
+    CallerIP = tostring(parse_json(CallerIpAddress)),
+    ResourceId = tostring(parse_json(ResourceId)),
+    StorageAccountName = tostring(split(ResourceId, "/")[-1])
+| project
+    TimeGenerated,
+    OperationNameValue,
+    Caller,
+    CallerIP,
+    ResourceId,
+    StorageAccountName,
+    SubscriptionId,
+    ResourceGroup
+| extend
+    Severity = "High",
+    ThreatType = "Exfiltration",
+    Technique = "T1530"

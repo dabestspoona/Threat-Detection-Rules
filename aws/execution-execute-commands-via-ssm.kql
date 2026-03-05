@@ -1,0 +1,34 @@
+// Stratus Red Team Technique: Execute Commands on EC2 via SSM
+// MITRE ATT&CK: T1651 - Cloud Administration Command
+// Platform: AWS
+// Severity: Medium
+// Description: Detects command execution on EC2 instances via Systems Manager
+
+let timeframe = 1h;
+AWSCloudTrail
+| where TimeGenerated >= ago(timeframe)
+| where EventName == "SendCommand"
+| where ErrorCode == ""
+| extend
+    AccountId = tostring(parse_json(UserIdentityAccountId)),
+    Actor = tostring(parse_json(UserIdentityArn)),
+    SourceIP = tostring(parse_json(SourceIpAddress)),
+    UserAgent = tostring(parse_json(UserAgent)),
+    DocumentName = tostring(parse_json(RequestParameters).documentName),
+    InstanceIds = tostring(parse_json(RequestParameters).instanceIds),
+    Parameters = tostring(parse_json(RequestParameters).parameters)
+| project
+    TimeGenerated,
+    EventName,
+    Actor,
+    AccountId,
+    SourceIP,
+    UserAgent,
+    DocumentName,
+    InstanceIds,
+    Parameters,
+    AWSRegion
+| extend
+    Severity = "Medium",
+    ThreatType = "Execution",
+    Technique = "T1651"

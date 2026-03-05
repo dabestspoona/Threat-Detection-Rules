@@ -1,0 +1,28 @@
+// Stratus Red Team Technique: Invoke Lambda Function
+// MITRE ATT&CK: T1651 - Cloud Administration Command
+// Platform: AWS
+// Severity: Medium
+// Description: Detects suspicious Lambda function invocations
+
+let timeframe = 1h;
+AWSCloudTrail
+| where TimeGenerated >= ago(timeframe)
+| where EventName == "Invoke"
+| where EventSource == "lambda.amazonaws.com"
+| where ErrorCode == ""
+| extend
+    AccountId = tostring(parse_json(UserIdentityAccountId)),
+    Actor = tostring(parse_json(UserIdentityArn)),
+    SourceIP = tostring(parse_json(SourceIpAddress)),
+    UserAgent = tostring(parse_json(UserAgent)),
+    FunctionName = tostring(parse_json(RequestParameters).functionName)
+| summarize
+    InvocationCount = count(),
+    FirstSeen = min(TimeGenerated),
+    LastSeen = max(TimeGenerated)
+    by Actor, AccountId, SourceIP, FunctionName, AWSRegion
+| where InvocationCount >= 10
+| extend
+    Severity = "Medium",
+    ThreatType = "Execution",
+    Technique = "T1651"

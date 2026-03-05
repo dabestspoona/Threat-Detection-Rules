@@ -1,0 +1,30 @@
+// Stratus Red Team Technique: Create Service Principal with Certificate
+// MITRE ATT&CK: T1136.003 - Create Account: Cloud Account
+// Platform: Azure
+// Severity: Medium
+// Description: Detects creation of service principals which can be used for persistence
+
+let timeframe = 1h;
+AuditLogs
+| where TimeGenerated >= ago(timeframe)
+| where OperationName == "Add service principal"
+| where Result == "success"
+| extend
+    InitiatorUPN = tostring(parse_json(InitiatedBy).user.userPrincipalName),
+    InitiatorIP = tostring(parse_json(InitiatedBy).user.ipAddress),
+    TargetDisplayName = tostring(parse_json(TargetResources)[0].displayName),
+    TargetId = tostring(parse_json(TargetResources)[0].id),
+    AppId = tostring(parse_json(TargetResources)[0].modifiedProperties[0].newValue)
+| project
+    TimeGenerated,
+    OperationName,
+    InitiatorUPN,
+    InitiatorIP,
+    TargetDisplayName,
+    TargetId,
+    AppId,
+    AADTenantId
+| extend
+    Severity = "Medium",
+    ThreatType = "Persistence",
+    Technique = "T1136.003"

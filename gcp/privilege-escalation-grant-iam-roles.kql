@@ -1,0 +1,41 @@
+// Stratus Red Team Technique: Grant Privileged IAM Roles
+// MITRE ATT&CK: T1098.003 - Account Manipulation: Additional Cloud Roles
+// Platform: GCP
+// Severity: Critical
+// Description: Detects granting of privileged IAM roles
+
+let timeframe = 1h;
+let privileged_roles = dynamic([
+    "roles/owner",
+    "roles/editor",
+    "roles/iam.securityAdmin",
+    "roles/iam.serviceAccountAdmin",
+    "roles/iam.serviceAccountKeyAdmin",
+    "roles/resourcemanager.organizationAdmin"
+]);
+GCPAuditLogs
+| where TimeGenerated >= ago(timeframe)
+| where ServiceName in ("cloudresourcemanager.googleapis.com", "iam.googleapis.com")
+| where MethodName contains "SetIamPolicy"
+| where Severity != "ERROR"
+| extend
+    PrincipalEmail = tostring(parse_json(AuthenticationInfo).principalEmail),
+    CallerIP = tostring(parse_json(RequestMetadata).callerIp),
+    Bindings = parse_json(Request).policy.bindings
+| mv-expand Bindings
+| extend Role = tostring(Bindings.role)
+| where Role in (privileged_roles)
+| extend Members = tostring(Bindings.members)
+| project
+    TimeGenerated,
+    ServiceName,
+    MethodName,
+    PrincipalEmail,
+    CallerIP,
+    Role,
+    Members,
+    ProjectId
+| extend
+    Severity = "Critical",
+    ThreatType = "PrivilegeEscalation",
+    Technique = "T1098.003"

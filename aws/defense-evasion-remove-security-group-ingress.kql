@@ -1,0 +1,32 @@
+// Stratus Red Team Technique: Remove Ingress Security Group Rules
+// MITRE ATT&CK: T1562.007 - Impair Defenses: Disable or Modify Cloud Firewall
+// Platform: AWS
+// Severity: Medium
+// Description: Detects removal of security group ingress rules which may be used to hide malicious activity
+
+let timeframe = 1h;
+AWSCloudTrail
+| where TimeGenerated >= ago(timeframe)
+| where EventName == "RevokeSecurityGroupIngress"
+| where ErrorCode == ""
+| extend
+    AccountId = tostring(parse_json(UserIdentityAccountId)),
+    Actor = tostring(parse_json(UserIdentityArn)),
+    SourceIP = tostring(parse_json(SourceIpAddress)),
+    UserAgent = tostring(parse_json(UserAgent)),
+    GroupId = tostring(parse_json(RequestParameters).groupId),
+    IpPermissions = tostring(parse_json(RequestParameters).ipPermissions)
+| project
+    TimeGenerated,
+    EventName,
+    Actor,
+    AccountId,
+    SourceIP,
+    UserAgent,
+    GroupId,
+    IpPermissions,
+    AWSRegion
+| extend
+    Severity = "Medium",
+    ThreatType = "DefenseEvasion",
+    Technique = "T1562.007"

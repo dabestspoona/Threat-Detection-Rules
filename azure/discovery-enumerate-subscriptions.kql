@@ -1,0 +1,23 @@
+// Stratus Red Team Technique: Enumerate Azure Subscriptions
+// MITRE ATT&CK: T1580 - Cloud Infrastructure Discovery
+// Platform: Azure
+// Severity: Low
+// Description: Detects enumeration of Azure subscriptions
+
+let timeframe = 1h;
+AzureActivity
+| where TimeGenerated >= ago(timeframe)
+| where OperationNameValue == "Microsoft.Resources/subscriptions/read"
+| extend
+    Caller = tostring(parse_json(Caller)),
+    CallerIP = tostring(parse_json(CallerIpAddress))
+| summarize
+    RequestCount = count(),
+    FirstSeen = min(TimeGenerated),
+    LastSeen = max(TimeGenerated)
+    by Caller, CallerIP
+| where RequestCount >= 5
+| extend
+    Severity = "Low",
+    ThreatType = "Discovery",
+    Technique = "T1580"

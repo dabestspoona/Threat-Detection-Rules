@@ -1,0 +1,30 @@
+// Stratus Red Team Technique: Share VM Disk Snapshot Externally
+// MITRE ATT&CK: T1537 - Transfer Data to Cloud Account
+// Platform: Azure
+// Severity: Critical
+// Description: Detects sharing of VM disk snapshots with external accounts
+
+let timeframe = 1h;
+AzureActivity
+| where TimeGenerated >= ago(timeframe)
+| where OperationNameValue == "Microsoft.Compute/snapshots/write"
+| where ActivityStatusValue == "Success"
+| where Properties contains "createOption" and Properties contains "Copy"
+| extend
+    Caller = tostring(parse_json(Caller)),
+    CallerIP = tostring(parse_json(CallerIpAddress)),
+    ResourceId = tostring(parse_json(ResourceId)),
+    SnapshotName = tostring(split(ResourceId, "/")[-1])
+| project
+    TimeGenerated,
+    OperationNameValue,
+    Caller,
+    CallerIP,
+    ResourceId,
+    SnapshotName,
+    SubscriptionId,
+    ResourceGroup
+| extend
+    Severity = "Critical",
+    ThreatType = "Exfiltration",
+    Technique = "T1537"

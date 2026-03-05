@@ -1,0 +1,28 @@
+// Stratus Red Team Technique: Delete Compute Instance
+// MITRE ATT&CK: T1489 - Service Stop
+// Platform: GCP
+// Severity: High
+// Description: Detects deletion of compute instances
+
+let timeframe = 1h;
+GCPAuditLogs
+| where TimeGenerated >= ago(timeframe)
+| where ServiceName == "compute.googleapis.com"
+| where MethodName == "v1.compute.instances.delete"
+| where Severity != "ERROR"
+| extend
+    PrincipalEmail = tostring(parse_json(AuthenticationInfo).principalEmail),
+    CallerIP = tostring(parse_json(RequestMetadata).callerIp),
+    InstanceName = tostring(parse_json(ResourceName))
+| project
+    TimeGenerated,
+    ServiceName,
+    MethodName,
+    PrincipalEmail,
+    CallerIP,
+    InstanceName,
+    ProjectId
+| extend
+    Severity = "High",
+    ThreatType = "Impact",
+    Technique = "T1489"

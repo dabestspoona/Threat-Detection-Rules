@@ -1,0 +1,33 @@
+// Stratus Red Team Technique: Execute Commands on Compute Instance
+// MITRE ATT&CK: T1651 - Cloud Administration Command
+// Platform: GCP
+// Severity: Medium
+// Description: Detects command execution on compute instances via OS Login
+
+let timeframe = 1h;
+GCPAuditLogs
+| where TimeGenerated >= ago(timeframe)
+| where ServiceName == "compute.googleapis.com"
+| where MethodName in (
+    "v1.compute.instances.setMetadata",
+    "beta.compute.instances.setMetadata"
+)
+| where Severity != "ERROR"
+| extend
+    PrincipalEmail = tostring(parse_json(AuthenticationInfo).principalEmail),
+    CallerIP = tostring(parse_json(RequestMetadata).callerIp),
+    InstanceName = tostring(parse_json(ResourceName)),
+    Metadata = tostring(parse_json(Request).metadata)
+| where Metadata contains "startup-script" or Metadata contains "ssh-keys"
+| project
+    TimeGenerated,
+    ServiceName,
+    MethodName,
+    PrincipalEmail,
+    CallerIP,
+    InstanceName,
+    ProjectId
+| extend
+    Severity = "Medium",
+    ThreatType = "Execution",
+    Technique = "T1651"

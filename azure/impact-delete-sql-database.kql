@@ -1,0 +1,29 @@
+// Stratus Red Team Technique: Delete SQL Database
+// MITRE ATT&CK: T1485 - Data Destruction
+// Platform: Azure
+// Severity: Critical
+// Description: Detects deletion of Azure SQL databases
+
+let timeframe = 1h;
+AzureActivity
+| where TimeGenerated >= ago(timeframe)
+| where OperationNameValue == "Microsoft.Sql/servers/databases/delete"
+| where ActivityStatusValue == "Success"
+| extend
+    Caller = tostring(parse_json(Caller)),
+    CallerIP = tostring(parse_json(CallerIpAddress)),
+    ResourceId = tostring(parse_json(ResourceId)),
+    DatabaseName = tostring(split(ResourceId, "/")[-1])
+| project
+    TimeGenerated,
+    OperationNameValue,
+    Caller,
+    CallerIP,
+    ResourceId,
+    DatabaseName,
+    SubscriptionId,
+    ResourceGroup
+| extend
+    Severity = "Critical",
+    ThreatType = "Impact",
+    Technique = "T1485"

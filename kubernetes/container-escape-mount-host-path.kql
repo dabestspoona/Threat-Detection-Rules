@@ -1,0 +1,32 @@
+// Stratus Red Team Technique: Create Pod with Host Path Mount
+// MITRE ATT&CK: T1611 - Escape to Host
+// Platform: Kubernetes
+// Severity: Critical
+// Description: Detects creation of pods with host path volumes for container escape
+
+let timeframe = 1h;
+KubeAuditLogs
+| where TimeGenerated >= ago(timeframe)
+| where Verb == "create"
+| where ObjectRef_Resource in ("pods", "deployments", "daemonsets", "statefulsets")
+| where RequestObject contains "hostPath" and (RequestObject contains "\"/\"" or RequestObject contains "\"/etc\"" or RequestObject contains "\"/var/run\"")
+| where ResponseStatus_Code < 300
+| extend
+    UserName = tostring(User_Username),
+    SourceIP = tostring(SourceIPs[0]),
+    Namespace = tostring(ObjectRef_Namespace),
+    ResourceName = tostring(ObjectRef_Name),
+    ResourceType = tostring(ObjectRef_Resource)
+| project
+    TimeGenerated,
+    Verb,
+    UserName,
+    SourceIP,
+    Namespace,
+    ResourceName,
+    ResourceType,
+    ResponseStatus_Code
+| extend
+    Severity = "Critical",
+    ThreatType = "PrivilegeEscalation",
+    Technique = "T1611"

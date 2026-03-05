@@ -1,0 +1,31 @@
+// Stratus Red Team Technique: Disable Logging Sink
+// MITRE ATT&CK: T1562.008 - Impair Defenses: Disable Cloud Logs
+// Platform: GCP
+// Severity: Critical
+// Description: Detects disabling of logging sinks
+
+let timeframe = 1h;
+GCPAuditLogs
+| where TimeGenerated >= ago(timeframe)
+| where ServiceName == "logging.googleapis.com"
+| where MethodName in (
+    "google.logging.v2.ConfigServiceV2.DeleteSink",
+    "google.logging.v2.ConfigServiceV2.UpdateSink"
+)
+| where Severity != "ERROR"
+| extend
+    PrincipalEmail = tostring(parse_json(AuthenticationInfo).principalEmail),
+    CallerIP = tostring(parse_json(RequestMetadata).callerIp),
+    SinkName = tostring(parse_json(Request).sinkName)
+| project
+    TimeGenerated,
+    ServiceName,
+    MethodName,
+    PrincipalEmail,
+    CallerIP,
+    SinkName,
+    ProjectId
+| extend
+    Severity = "Critical",
+    ThreatType = "DefenseEvasion",
+    Technique = "T1562.008"

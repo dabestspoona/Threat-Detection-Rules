@@ -1,0 +1,32 @@
+// Stratus Red Team Technique: Create ClusterRoleBinding to cluster-admin
+// MITRE ATT&CK: T1098.003 - Account Manipulation: Additional Cloud Roles
+// Platform: Kubernetes
+// Severity: Critical
+// Description: Detects creation of cluster-admin role bindings for privilege escalation
+
+let timeframe = 1h;
+KubeAuditLogs
+| where TimeGenerated >= ago(timeframe)
+| where Verb == "create"
+| where ObjectRef_Resource in ("clusterrolebindings", "rolebindings")
+| where RequestObject contains "cluster-admin" or RequestObject contains "system:masters"
+| where ResponseStatus_Code < 300
+| extend
+    UserName = tostring(User_Username),
+    SourceIP = tostring(SourceIPs[0]),
+    Namespace = tostring(ObjectRef_Namespace),
+    BindingName = tostring(ObjectRef_Name),
+    BindingType = tostring(ObjectRef_Resource)
+| project
+    TimeGenerated,
+    Verb,
+    UserName,
+    SourceIP,
+    Namespace,
+    BindingName,
+    BindingType,
+    ResponseStatus_Code
+| extend
+    Severity = "Critical",
+    ThreatType = "PrivilegeEscalation",
+    Technique = "T1098.003"

@@ -1,0 +1,30 @@
+// Stratus Red Team Technique: Create Service with External LoadBalancer
+// MITRE ATT&CK: T1048 - Exfiltration Over Alternative Protocol
+// Platform: Kubernetes
+// Severity: High
+// Description: Detects creation of LoadBalancer services which may be used for exfiltration
+
+let timeframe = 1h;
+KubeAuditLogs
+| where TimeGenerated >= ago(timeframe)
+| where Verb == "create"
+| where ObjectRef_Resource == "services"
+| where RequestObject contains "\"type\":\"LoadBalancer\"" or RequestObject contains "\"type\":\"NodePort\""
+| where ResponseStatus_Code < 300
+| extend
+    UserName = tostring(User_Username),
+    SourceIP = tostring(SourceIPs[0]),
+    Namespace = tostring(ObjectRef_Namespace),
+    ServiceName = tostring(ObjectRef_Name)
+| project
+    TimeGenerated,
+    Verb,
+    UserName,
+    SourceIP,
+    Namespace,
+    ServiceName,
+    ResponseStatus_Code
+| extend
+    Severity = "High",
+    ThreatType = "Exfiltration",
+    Technique = "T1048"

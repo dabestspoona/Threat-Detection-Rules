@@ -1,0 +1,29 @@
+// Stratus Red Team Technique: Delete Pods
+// MITRE ATT&CK: T1489 - Service Stop
+// Platform: Kubernetes
+// Severity: High
+// Description: Detects deletion of pods
+
+let timeframe = 1h;
+KubeAuditLogs
+| where TimeGenerated >= ago(timeframe)
+| where Verb == "delete"
+| where ObjectRef_Resource in ("pods", "deployments", "statefulsets", "daemonsets")
+| where ResponseStatus_Code < 300
+| extend
+    UserName = tostring(User_Username),
+    SourceIP = tostring(SourceIPs[0]),
+    Namespace = tostring(ObjectRef_Namespace),
+    ResourceName = tostring(ObjectRef_Name),
+    ResourceType = tostring(ObjectRef_Resource)
+| summarize
+    DeleteCount = count(),
+    FirstSeen = min(TimeGenerated),
+    LastSeen = max(TimeGenerated),
+    DeletedResources = make_set(ResourceName)
+    by UserName, SourceIP, Namespace, ResourceType
+| where DeleteCount >= 3
+| extend
+    Severity = "High",
+    ThreatType = "Impact",
+    Technique = "T1489"

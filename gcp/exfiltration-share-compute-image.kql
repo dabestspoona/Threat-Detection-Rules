@@ -1,0 +1,33 @@
+// Stratus Red Team Technique: Share Compute Image Externally
+// MITRE ATT&CK: T1537 - Transfer Data to Cloud Account
+// Platform: GCP
+// Severity: Critical
+// Description: Detects sharing of compute images with external accounts
+
+let timeframe = 1h;
+GCPAuditLogs
+| where TimeGenerated >= ago(timeframe)
+| where ServiceName == "compute.googleapis.com"
+| where MethodName contains "images.setIamPolicy"
+| where Severity != "ERROR"
+| extend
+    PrincipalEmail = tostring(parse_json(AuthenticationInfo).principalEmail),
+    CallerIP = tostring(parse_json(RequestMetadata).callerIp),
+    ImageName = tostring(parse_json(ResourceName)),
+    Bindings = parse_json(Request).policy.bindings
+| mv-expand Bindings
+| extend Members = tostring(Bindings.members)
+| where Members contains "allUsers" or Members contains "allAuthenticatedUsers" or Members !contains ProjectId
+| project
+    TimeGenerated,
+    ServiceName,
+    MethodName,
+    PrincipalEmail,
+    CallerIP,
+    ImageName,
+    Members,
+    ProjectId
+| extend
+    Severity = "Critical",
+    ThreatType = "Exfiltration",
+    Technique = "T1537"

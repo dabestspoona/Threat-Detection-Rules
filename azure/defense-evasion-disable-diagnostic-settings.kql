@@ -1,0 +1,30 @@
+// Stratus Red Team Technique: Disable Diagnostic Settings
+// MITRE ATT&CK: T1562.008 - Impair Defenses: Disable Cloud Logs
+// Platform: Azure
+// Severity: Critical
+// Description: Detects disabling of diagnostic settings to evade logging
+
+let timeframe = 1h;
+AzureActivity
+| where TimeGenerated >= ago(timeframe)
+| where OperationNameValue in (
+    "Microsoft.Insights/diagnosticSettings/delete",
+    "Microsoft.Insights/diagnosticSettings/write"
+)
+| where ActivityStatusValue == "Success"
+| extend
+    Caller = tostring(parse_json(Caller)),
+    CallerIP = tostring(parse_json(CallerIpAddress)),
+    ResourceId = tostring(parse_json(ResourceId))
+| project
+    TimeGenerated,
+    OperationNameValue,
+    Caller,
+    CallerIP,
+    ResourceId,
+    SubscriptionId,
+    ResourceGroup
+| extend
+    Severity = "Critical",
+    ThreatType = "DefenseEvasion",
+    Technique = "T1562.008"

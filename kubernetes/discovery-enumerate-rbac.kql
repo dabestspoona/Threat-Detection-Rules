@@ -1,0 +1,33 @@
+// Stratus Red Team Technique: Enumerate RBAC Permissions
+// MITRE ATT&CK: T1069.003 - Permission Groups Discovery: Cloud Groups
+// Platform: Kubernetes
+// Severity: Low
+// Description: Detects enumeration of RBAC roles and bindings
+
+let timeframe = 1h;
+let rbac_resources = dynamic([
+    "roles",
+    "rolebindings",
+    "clusterroles",
+    "clusterrolebindings"
+]);
+KubeAuditLogs
+| where TimeGenerated >= ago(timeframe)
+| where Verb in ("list", "get")
+| where ObjectRef_Resource in (rbac_resources)
+| extend
+    UserName = tostring(User_Username),
+    SourceIP = tostring(SourceIPs[0]),
+    ResourceType = tostring(ObjectRef_Resource)
+| summarize
+    RequestCount = count(),
+    UniqueResources = dcount(ResourceType),
+    Resources = make_set(ResourceType),
+    FirstSeen = min(TimeGenerated),
+    LastSeen = max(TimeGenerated)
+    by UserName, SourceIP
+| where RequestCount >= 5 or UniqueResources >= 2
+| extend
+    Severity = "Low",
+    ThreatType = "Discovery",
+    Technique = "T1069.003"

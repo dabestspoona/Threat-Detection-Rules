@@ -1,0 +1,31 @@
+// Stratus Red Team Technique: Create an IAM User for Persistence
+// MITRE ATT&CK: T1136.003 - Create Account: Cloud Account
+// Platform: AWS
+// Severity: Medium
+// Description: Detects creation of new IAM users which may be used for persistence
+
+let timeframe = 1h;
+AWSCloudTrail
+| where TimeGenerated >= ago(timeframe)
+| where EventName == "CreateUser"
+| where ErrorCode == ""
+| extend
+    AccountId = tostring(parse_json(UserIdentityAccountId)),
+    PrincipalId = tostring(parse_json(UserIdentityPrincipalId)),
+    SourceIP = tostring(parse_json(SourceIpAddress)),
+    UserAgent = tostring(parse_json(UserAgent)),
+    NewUserName = tostring(parse_json(RequestParameters).userName)
+| project
+    TimeGenerated,
+    EventName,
+    UserIdentityArn,
+    AccountId,
+    PrincipalId,
+    SourceIP,
+    UserAgent,
+    NewUserName,
+    AWSRegion
+| extend
+    Severity = "Medium",
+    ThreatType = "Persistence",
+    Technique = "T1136.003"

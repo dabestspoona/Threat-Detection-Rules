@@ -1,0 +1,32 @@
+// Stratus Red Team Technique: Delete RDS Database
+// MITRE ATT&CK: T1485 - Data Destruction
+// Platform: AWS
+// Severity: Critical
+// Description: Detects deletion of RDS database instances
+
+let timeframe = 1h;
+AWSCloudTrail
+| where TimeGenerated >= ago(timeframe)
+| where EventName in ("DeleteDBInstance", "DeleteDBCluster")
+| where ErrorCode == ""
+| extend
+    AccountId = tostring(parse_json(UserIdentityAccountId)),
+    Actor = tostring(parse_json(UserIdentityArn)),
+    SourceIP = tostring(parse_json(SourceIpAddress)),
+    UserAgent = tostring(parse_json(UserAgent)),
+    DBIdentifier = tostring(coalesce(parse_json(RequestParameters).dBInstanceIdentifier, parse_json(RequestParameters).dBClusterIdentifier)),
+    SkipFinalSnapshot = tostring(parse_json(RequestParameters).skipFinalSnapshot)
+| project
+    TimeGenerated,
+    EventName,
+    Actor,
+    AccountId,
+    SourceIP,
+    UserAgent,
+    DBIdentifier,
+    SkipFinalSnapshot,
+    AWSRegion
+| extend
+    Severity = "Critical",
+    ThreatType = "Impact",
+    Technique = "T1485"

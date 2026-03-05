@@ -1,0 +1,32 @@
+// Stratus Red Team Technique: Modify VPC Firewall Rules
+// MITRE ATT&CK: T1562.007 - Impair Defenses: Disable or Modify Cloud Firewall
+// Platform: GCP
+// Severity: Medium
+// Description: Detects modification of VPC firewall rules
+
+let timeframe = 1h;
+GCPAuditLogs
+| where TimeGenerated >= ago(timeframe)
+| where ServiceName == "compute.googleapis.com"
+| where MethodName in (
+    "v1.compute.firewalls.delete",
+    "v1.compute.firewalls.patch",
+    "v1.compute.firewalls.update"
+)
+| where Severity != "ERROR"
+| extend
+    PrincipalEmail = tostring(parse_json(AuthenticationInfo).principalEmail),
+    CallerIP = tostring(parse_json(RequestMetadata).callerIp),
+    FirewallName = tostring(parse_json(ResourceName))
+| project
+    TimeGenerated,
+    ServiceName,
+    MethodName,
+    PrincipalEmail,
+    CallerIP,
+    FirewallName,
+    ProjectId
+| extend
+    Severity = "Medium",
+    ThreatType = "DefenseEvasion",
+    Technique = "T1562.007"

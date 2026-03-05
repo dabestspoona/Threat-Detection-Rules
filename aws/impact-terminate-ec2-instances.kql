@@ -1,0 +1,30 @@
+// Stratus Red Team Technique: Terminate EC2 Instances
+// MITRE ATT&CK: T1489 - Service Stop
+// Platform: AWS
+// Severity: High
+// Description: Detects termination of EC2 instances
+
+let timeframe = 1h;
+AWSCloudTrail
+| where TimeGenerated >= ago(timeframe)
+| where EventName == "TerminateInstances"
+| where ErrorCode == ""
+| extend
+    AccountId = tostring(parse_json(UserIdentityAccountId)),
+    Actor = tostring(parse_json(UserIdentityArn)),
+    SourceIP = tostring(parse_json(SourceIpAddress)),
+    UserAgent = tostring(parse_json(UserAgent)),
+    InstanceIds = tostring(parse_json(RequestParameters).instancesSet)
+| project
+    TimeGenerated,
+    EventName,
+    Actor,
+    AccountId,
+    SourceIP,
+    UserAgent,
+    InstanceIds,
+    AWSRegion
+| extend
+    Severity = "High",
+    ThreatType = "Impact",
+    Technique = "T1489"

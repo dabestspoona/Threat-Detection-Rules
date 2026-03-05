@@ -1,0 +1,27 @@
+// Stratus Red Team Technique: Delete Azure Activity Logs
+// MITRE ATT&CK: T1070.002 - Indicator Removal: Clear Cloud Logs
+// Platform: Azure
+// Severity: Critical
+// Description: Detects deletion of Azure Activity Logs
+
+let timeframe = 1h;
+AzureActivity
+| where TimeGenerated >= ago(timeframe)
+| where OperationNameValue contains "Microsoft.OperationalInsights/workspaces/purge"
+| where ActivityStatusValue == "Success"
+| extend
+    Caller = tostring(parse_json(Caller)),
+    CallerIP = tostring(parse_json(CallerIpAddress)),
+    ResourceId = tostring(parse_json(ResourceId))
+| project
+    TimeGenerated,
+    OperationNameValue,
+    Caller,
+    CallerIP,
+    ResourceId,
+    SubscriptionId,
+    ResourceGroup
+| extend
+    Severity = "Critical",
+    ThreatType = "DefenseEvasion",
+    Technique = "T1070.002"

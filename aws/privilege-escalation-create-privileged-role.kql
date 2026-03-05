@@ -1,0 +1,33 @@
+// Stratus Red Team Technique: Create IAM Role with Privileged Policy
+// MITRE ATT&CK: T1098.003 - Account Manipulation: Additional Cloud Roles
+// Platform: AWS
+// Severity: High
+// Description: Detects creation of IAM roles with privileged policies
+
+let timeframe = 1h;
+AWSCloudTrail
+| where TimeGenerated >= ago(timeframe)
+| where EventName == "CreateRole"
+| where ErrorCode == ""
+| extend
+    AccountId = tostring(parse_json(UserIdentityAccountId)),
+    Actor = tostring(parse_json(UserIdentityArn)),
+    SourceIP = tostring(parse_json(SourceIpAddress)),
+    UserAgent = tostring(parse_json(UserAgent)),
+    RoleName = tostring(parse_json(RequestParameters).roleName),
+    AssumeRolePolicyDocument = tostring(parse_json(RequestParameters).assumeRolePolicyDocument)
+| where AssumeRolePolicyDocument contains "sts:AssumeRole"
+| project
+    TimeGenerated,
+    EventName,
+    Actor,
+    AccountId,
+    SourceIP,
+    UserAgent,
+    RoleName,
+    AssumeRolePolicyDocument,
+    AWSRegion
+| extend
+    Severity = "High",
+    ThreatType = "PrivilegeEscalation",
+    Technique = "T1098.003"
